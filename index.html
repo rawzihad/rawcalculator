@@ -1,0 +1,807 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#0f0f0f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>rawcalculator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Unbounded:wght@700;900&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+  :root {
+    --bg: #0f0f0f;
+    --surface: #1a1a1a;
+    --surface2: #222;
+    --surface3: #2a2a2a;
+    --border: #2a2a2a;
+    --accent: #c8ff00;
+    --accent-dark: #9bc400;
+    --accent2: #ff6b35;
+    --text: #f5f5f0;
+    --text-dim: #888;
+    --text-dimmer: #444;
+    --btn-num: #1e1e1e;
+    --btn-op: #252018;
+    --btn-fn: #161616;
+    --btn-clear: #200f0f;
+    --btn-eq: var(--accent);
+    --radius: 16px;
+    --radius-sm: 10px;
+    --safe-bottom: env(safe-area-inset-bottom, 16px);
+  }
+
+  html, body {
+    height: 100%;
+    height: 100dvh;
+    background: var(--bg);
+    font-family: 'DM Mono', monospace;
+    color: var(--text);
+    overflow: hidden;
+    touch-action: manipulation;
+  }
+
+  .app {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    height: 100dvh;
+    max-width: 480px;
+    margin: 0 auto;
+    position: relative;
+  }
+
+  /* ── HEADER ── */
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 20px 10px;
+    flex-shrink: 0;
+  }
+
+  .logo {
+    font-family: 'Unbounded', sans-serif;
+    font-weight: 900;
+    font-size: 18px;
+    color: var(--accent);
+    letter-spacing: -1px;
+  }
+
+  .logo em {
+    font-style: normal;
+    color: var(--text);
+    opacity: 0.3;
+  }
+
+  /* ── MODE SWITCHER ── */
+  .modes {
+    display: flex;
+    gap: 4px;
+    background: #111;
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 3px;
+  }
+
+  .mode-btn {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    font-weight: 500;
+    letter-spacing: 0.5px;
+    color: var(--text-dim);
+    background: transparent;
+    border: none;
+    border-radius: 16px;
+    padding: 6px 12px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .mode-btn.active {
+    background: var(--accent);
+    color: #0f0f0f;
+    font-weight: 700;
+  }
+
+  /* ── DISPLAY ── */
+  .display {
+    flex-shrink: 0;
+    padding: 12px 24px 16px;
+    min-height: 140px;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    gap: 4px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .display::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(ellipse at 80% 20%, rgba(200,255,0,0.04) 0%, transparent 60%);
+    pointer-events: none;
+  }
+
+  .mem-row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    min-height: 18px;
+  }
+
+  .mem-badge {
+    font-size: 10px;
+    color: var(--accent2);
+    background: rgba(255,107,53,0.12);
+    border: 1px solid rgba(255,107,53,0.25);
+    border-radius: 4px;
+    padding: 1px 6px;
+    letter-spacing: 0.5px;
+  }
+
+  .deg-badge {
+    font-size: 10px;
+    color: var(--text-dim);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 1px 6px;
+    letter-spacing: 0.5px;
+  }
+
+  .expr-line {
+    font-size: 14px;
+    color: var(--text-dim);
+    text-align: right;
+    min-height: 20px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .main-result {
+    font-family: 'Unbounded', sans-serif;
+    font-weight: 700;
+    font-size: 52px;
+    text-align: right;
+    color: var(--text);
+    line-height: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    transition: color 0.15s, font-size 0.15s;
+  }
+
+  .main-result.small { font-size: 34px; }
+  .main-result.tiny { font-size: 22px; }
+  .main-result.error { color: #ff4f4f; font-size: 20px; }
+
+  /* ── PROGRAMMER BASE DISPLAY ── */
+  .base-display {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    padding: 0 20px 8px;
+    flex-shrink: 0;
+  }
+
+  .base-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 8px 12px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  .base-card.active-base {
+    border-color: var(--accent);
+    background: rgba(200,255,0,0.06);
+  }
+
+  .base-card .bl { font-size: 9px; color: var(--text-dimmer); letter-spacing: 1.5px; text-transform: uppercase; margin-bottom: 2px; }
+  .base-card .bv { font-size: 13px; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .base-card.active-base .bl { color: var(--accent); }
+  .base-card.active-base .bv { color: var(--accent); }
+
+  /* ── HISTORY ── */
+  .history {
+    overflow-y: auto;
+    max-height: 80px;
+    padding: 0 20px 8px;
+    flex-shrink: 0;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  .history::-webkit-scrollbar { display: none; }
+
+  .hist-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    padding: 5px 0;
+    border-bottom: 1px solid #1a1a1a;
+    cursor: pointer;
+    gap: 12px;
+  }
+
+  .hist-item .he { font-size: 11px; color: var(--text-dimmer); flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hist-item .hr { font-size: 13px; color: var(--text-dim); flex-shrink: 0; }
+  .hist-item:active .hr { color: var(--accent); }
+
+  /* ── KEYPAD ── */
+  .keypad-wrap {
+    flex: 1;
+    overflow: hidden;
+    padding: 8px 12px calc(var(--safe-bottom) + 8px);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .keypad {
+    flex: 1;
+    display: grid;
+    gap: 6px;
+  }
+
+  .keypad.std { grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(5, 1fr); }
+  .keypad.sci { grid-template-columns: repeat(4, 1fr); }
+  .keypad.prog { grid-template-columns: repeat(4, 1fr); }
+
+  .sci-top {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
+  .prog-ops {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 5px;
+    flex-shrink: 0;
+  }
+
+  /* ── BUTTONS ── */
+  .btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--radius);
+    border: 1px solid transparent;
+    font-family: 'DM Mono', monospace;
+    font-size: 18px;
+    font-weight: 500;
+    cursor: pointer;
+    user-select: none;
+    transition: transform 0.08s, background 0.1s;
+    position: relative;
+    overflow: hidden;
+    min-height: 56px;
+    -webkit-user-select: none;
+  }
+
+  .btn::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: white;
+    opacity: 0;
+    transition: opacity 0.15s;
+    border-radius: inherit;
+  }
+
+  .btn:active { transform: scale(0.93); }
+  .btn:active::after { opacity: 0.06; }
+
+  .btn-num {
+    background: var(--btn-num);
+    border-color: #252525;
+    color: var(--text);
+  }
+
+  .btn-zero {
+    grid-column: span 2;
+    justify-content: flex-start;
+    padding-left: 28px;
+  }
+
+  .btn-op {
+    background: var(--btn-op);
+    border-color: #302a10;
+    color: var(--accent);
+    font-size: 22px;
+  }
+
+  .btn-fn {
+    background: var(--btn-fn);
+    border-color: #1e1e1e;
+    color: #bbb;
+    font-size: 13px;
+    letter-spacing: -0.3px;
+  }
+
+  .btn-fn.small-text { font-size: 11px; letter-spacing: -0.5px; }
+
+  .btn-clear {
+    background: var(--btn-clear);
+    border-color: #2a1515;
+    color: #ff5252;
+  }
+
+  .btn-del {
+    background: var(--btn-fn);
+    border-color: #1e1e1e;
+    color: var(--text-dim);
+    font-size: 20px;
+  }
+
+  .btn-mem {
+    background: rgba(255,107,53,0.08);
+    border-color: rgba(255,107,53,0.2);
+    color: var(--accent2);
+    font-size: 13px;
+  }
+
+  .btn-eq {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #0f0f0f;
+    font-size: 26px;
+    font-weight: 700;
+  }
+
+  .btn-eq:active { background: var(--accent-dark); }
+
+  .btn-hex {
+    background: rgba(100,181,246,0.08);
+    border-color: rgba(100,181,246,0.2);
+    color: #90caf9;
+    font-size: 16px;
+  }
+
+  .btn-bit {
+    background: rgba(206,147,216,0.08);
+    border-color: rgba(206,147,216,0.2);
+    color: #ce93d8;
+    font-size: 11px;
+  }
+
+  .btn.disabled {
+    opacity: 0.2;
+    pointer-events: none;
+  }
+
+  /* ── DIVIDER ── */
+  .divider {
+    height: 1px;
+    background: var(--border);
+    margin: 0 20px 8px;
+    flex-shrink: 0;
+  }
+
+  /* hide panels */
+  .panel { display: none; flex-direction: column; flex: 1; overflow: hidden; }
+  .panel.active { display: flex; }
+
+  /* Ripple animation */
+  @keyframes ripple {
+    from { transform: scale(0); opacity: 0.3; }
+    to { transform: scale(4); opacity: 0; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- HEADER -->
+  <div class="header">
+    <div class="logo">raw<em>calc</em></div>
+    <div class="modes">
+      <button class="mode-btn active" data-mode="std" onclick="switchMode('std',this)">STD</button>
+      <button class="mode-btn" data-mode="sci" onclick="switchMode('sci',this)">SCI</button>
+      <button class="mode-btn" data-mode="prog" onclick="switchMode('prog',this)">PROG</button>
+    </div>
+  </div>
+
+  <!-- DISPLAY -->
+  <div class="display">
+    <div class="mem-row">
+      <span class="mem-badge" id="memBadge" style="display:none">MEM</span>
+      <span class="deg-badge" id="degBadge" style="display:none">DEG</span>
+    </div>
+    <div class="expr-line" id="exprLine"></div>
+    <div class="main-result" id="mainResult">0</div>
+  </div>
+
+  <!-- STD PANEL -->
+  <div class="panel active" id="panel-std">
+    <div class="history" id="history">
+      <div class="hist-item"><span class="he" style="color:#333">no history yet</span></div>
+    </div>
+    <div class="divider"></div>
+    <div class="keypad-wrap">
+      <div class="keypad std">
+        <button class="btn btn-mem" onclick="mc()">MC</button>
+        <button class="btn btn-mem" onclick="mr()">MR</button>
+        <button class="btn btn-mem" onclick="mplus()">M+</button>
+        <button class="btn btn-mem" onclick="mminus()">M−</button>
+        <button class="btn btn-fn" onclick="pct()">%</button>
+        <button class="btn btn-fn" onclick="neg()">±</button>
+        <button class="btn btn-clear" onclick="clearAll()">AC</button>
+        <button class="btn btn-op" onclick="pressOp('/')">÷</button>
+        <button class="btn btn-num" onclick="pressNum(7)">7</button>
+        <button class="btn btn-num" onclick="pressNum(8)">8</button>
+        <button class="btn btn-num" onclick="pressNum(9)">9</button>
+        <button class="btn btn-op" onclick="pressOp('*')">×</button>
+        <button class="btn btn-num" onclick="pressNum(4)">4</button>
+        <button class="btn btn-num" onclick="pressNum(5)">5</button>
+        <button class="btn btn-num" onclick="pressNum(6)">6</button>
+        <button class="btn btn-op" onclick="pressOp('-')">−</button>
+        <button class="btn btn-num" onclick="pressNum(1)">1</button>
+        <button class="btn btn-num" onclick="pressNum(2)">2</button>
+        <button class="btn btn-num" onclick="pressNum(3)">3</button>
+        <button class="btn btn-op" onclick="pressOp('+')">+</button>
+        <button class="btn btn-num btn-zero" onclick="pressNum(0)">0</button>
+        <button class="btn btn-num" onclick="pressDot()">.</button>
+        <button class="btn btn-eq" onclick="calc()">=</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SCI PANEL -->
+  <div class="panel" id="panel-sci">
+    <div class="keypad-wrap">
+      <div class="sci-top">
+        <button class="btn btn-fn small-text" onclick="sciOp('sin')">sin</button>
+        <button class="btn btn-fn small-text" onclick="sciOp('cos')">cos</button>
+        <button class="btn btn-fn small-text" onclick="sciOp('tan')">tan</button>
+        <button class="btn btn-fn small-text" onclick="sciOp('log')">log</button>
+        <button class="btn btn-fn small-text" onclick="sciOp('asin')">sin⁻¹</button>
+        <button class="btn btn-fn small-text" onclick="sciOp('acos')">cos⁻¹</button>
+        <button class="btn btn-fn small-text" onclick="sciOp('atan')">tan⁻¹</button>
+        <button class="btn btn-fn small-text" onclick="sciOp('ln')">ln</button>
+        <button class="btn btn-fn small-text" onclick="sciOp('sqrt')">√x</button>
+        <button class="btn btn-fn small-text" onclick="sciOp('cbrt')">∛x</button>
+        <button class="btn btn-fn small-text" onclick="sciOp('sq')">x²</button>
+        <button class="btn btn-fn small-text" onclick="sciOp('cube')">x³</button>
+        <button class="btn btn-fn small-text" onclick="sciPow()">xʸ</button>
+        <button class="btn btn-fn small-text" onclick="sciOp('inv')">1/x</button>
+        <button class="btn btn-fn small-text" onclick="sciOp('exp')">eˣ</button>
+        <button class="btn btn-fn small-text" onclick="sciOp('fact')">n!</button>
+        <button class="btn btn-fn small-text" onclick="sciOp('abs')">|x|</button>
+        <button class="btn btn-fn small-text" onclick="insertConst(Math.PI)">π</button>
+        <button class="btn btn-fn small-text" onclick="insertConst(Math.E)">e</button>
+        <button class="btn btn-fn small-text" id="degToggle" onclick="toggleDeg()">DEG</button>
+      </div>
+      <div class="keypad sci" style="grid-template-rows: repeat(4,1fr);">
+        <button class="btn btn-fn" onclick="pct()">%</button>
+        <button class="btn btn-fn" onclick="neg()">±</button>
+        <button class="btn btn-clear" onclick="clearAll()">AC</button>
+        <button class="btn btn-del" onclick="pressBack()">⌫</button>
+        <button class="btn btn-num" onclick="pressNum(7)">7</button>
+        <button class="btn btn-num" onclick="pressNum(8)">8</button>
+        <button class="btn btn-num" onclick="pressNum(9)">9</button>
+        <button class="btn btn-op" onclick="pressOp('/')">÷</button>
+        <button class="btn btn-num" onclick="pressNum(4)">4</button>
+        <button class="btn btn-num" onclick="pressNum(5)">5</button>
+        <button class="btn btn-num" onclick="pressNum(6)">6</button>
+        <button class="btn btn-op" onclick="pressOp('*')">×</button>
+        <button class="btn btn-num" onclick="pressNum(1)">1</button>
+        <button class="btn btn-num" onclick="pressNum(2)">2</button>
+        <button class="btn btn-num" onclick="pressNum(3)">3</button>
+        <button class="btn btn-op" onclick="pressOp('-')">−</button>
+        <button class="btn btn-num btn-zero" onclick="pressNum(0)">0</button>
+        <button class="btn btn-num" onclick="pressDot()">.</button>
+        <button class="btn btn-eq" onclick="calc()">=</button>
+        <button class="btn btn-op" onclick="pressOp('+')">+</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PROG PANEL -->
+  <div class="panel" id="panel-prog">
+    <div class="base-display">
+      <div class="base-card active-base" id="bc16" onclick="setBase(16)">
+        <div class="bl">HEX</div><div class="bv" id="hexVal">0</div>
+      </div>
+      <div class="base-card" id="bc10" onclick="setBase(10)">
+        <div class="bl">DEC</div><div class="bv" id="decVal">0</div>
+      </div>
+      <div class="base-card" id="bc8" onclick="setBase(8)">
+        <div class="bl">OCT</div><div class="bv" id="octVal">0</div>
+      </div>
+      <div class="base-card" id="bc2" onclick="setBase(2)">
+        <div class="bl">BIN</div><div class="bv" id="binVal">0</div>
+      </div>
+    </div>
+    <div class="keypad-wrap" style="gap:5px;">
+      <div class="prog-ops">
+        <button class="btn btn-bit small-text" onclick="bitOp('AND')">AND</button>
+        <button class="btn btn-bit small-text" onclick="bitOp('OR')">OR</button>
+        <button class="btn btn-bit small-text" onclick="bitOp('XOR')">XOR</button>
+        <button class="btn btn-bit small-text" onclick="bitOp('NOT')">NOT</button>
+        <button class="btn btn-bit small-text" onclick="bitOp('SHL')">«</button>
+        <button class="btn btn-bit small-text" onclick="bitOp('SHR')">»</button>
+        <button class="btn btn-hex" id="hA" onclick="pressHex('A')">A</button>
+        <button class="btn btn-hex" id="hB" onclick="pressHex('B')">B</button>
+        <button class="btn btn-hex" id="hC" onclick="pressHex('C')">C</button>
+        <button class="btn btn-hex" id="hD" onclick="pressHex('D')">D</button>
+        <button class="btn btn-hex" id="hE" onclick="pressHex('E')">E</button>
+      </div>
+      <div class="keypad prog" style="flex:1;grid-template-rows:repeat(4,1fr);">
+        <button class="btn btn-hex" id="hF" onclick="pressHex('F')">F</button>
+        <button class="btn btn-fn" onclick="neg()">±</button>
+        <button class="btn btn-clear" onclick="clearAll()">AC</button>
+        <button class="btn btn-del" onclick="pressBack()">⌫</button>
+        <button class="btn btn-num" id="p7" onclick="pressNum(7)">7</button>
+        <button class="btn btn-num" id="p8" onclick="pressNum(8)">8</button>
+        <button class="btn btn-num" id="p9" onclick="pressNum(9)">9</button>
+        <button class="btn btn-op" onclick="pressOp('/')">÷</button>
+        <button class="btn btn-num" onclick="pressNum(4)">4</button>
+        <button class="btn btn-num" onclick="pressNum(5)">5</button>
+        <button class="btn btn-num" onclick="pressNum(6)">6</button>
+        <button class="btn btn-op" onclick="pressOp('*')">×</button>
+        <button class="btn btn-num" onclick="pressNum(1)">1</button>
+        <button class="btn btn-num" onclick="pressNum(2)">2</button>
+        <button class="btn btn-num" onclick="pressNum(3)">3</button>
+        <button class="btn btn-op" onclick="pressOp('-')">−</button>
+        <button class="btn btn-num btn-zero" onclick="pressNum(0)">0</button>
+        <button class="btn btn-op" onclick="pressOp('+')">+</button>
+        <button class="btn btn-eq" onclick="calc()">=</button>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ── STATE ──
+let cur = '0', expr = '', prevVal = null, pendingOp = null;
+let newEntry = true, memory = 0, hasMemory = false;
+let degMode = true, currentMode = 'std', currentBase = 16;
+let history = [], sciPendingPow = false;
+
+// ── DISPLAY ──
+function updateDisplay(isError) {
+  const r = document.getElementById('mainResult');
+  const e = document.getElementById('exprLine');
+  const len = cur.length;
+  r.className = 'main-result' + (isError ? ' error' : len > 12 ? ' tiny' : len > 8 ? ' small' : '');
+  r.textContent = cur;
+  e.textContent = expr;
+  document.getElementById('memBadge').style.display = hasMemory ? 'inline' : 'none';
+  document.getElementById('degBadge').style.display = (currentMode === 'sci') ? 'inline' : 'none';
+  document.getElementById('degBadge').textContent = degMode ? 'DEG' : 'RAD';
+  if (currentMode === 'prog') updateBases();
+}
+
+function updateBases() {
+  let dec = parseInt(cur, currentBase);
+  if (isNaN(dec)) dec = 0;
+  document.getElementById('hexVal').textContent = dec.toString(16).toUpperCase() || '0';
+  document.getElementById('decVal').textContent = dec.toString(10) || '0';
+  document.getElementById('octVal').textContent = dec.toString(8) || '0';
+  document.getElementById('binVal').textContent = dec.toString(2) || '0';
+}
+
+function renderHistory() {
+  const h = document.getElementById('history');
+  if (!h) return;
+  if (!history.length) { h.innerHTML = '<div class="hist-item"><span class="he" style="color:#333">no history yet</span></div>'; return; }
+  h.innerHTML = history.slice(0, 6).map(i =>
+    `<div class="hist-item" onclick="recallHistory('${i.r}')"><span class="he">${i.e}</span><span class="hr">${i.r}</span></div>`
+  ).join('');
+}
+
+function recallHistory(val) { cur = val; newEntry = true; updateDisplay(); }
+
+function addHist(e, r) {
+  history.unshift({ e, r });
+  if (history.length > 20) history.pop();
+  renderHistory();
+}
+
+// ── INPUT ──
+function pressNum(d) {
+  if (newEntry) { cur = String(d); newEntry = false; }
+  else cur = (cur === '0') ? String(d) : cur + d;
+  updateDisplay();
+}
+
+function pressDot() {
+  if (newEntry) { cur = '0.'; newEntry = false; }
+  else if (!cur.includes('.')) cur += '.';
+  updateDisplay();
+}
+
+function pressBack() {
+  cur = cur.length > 1 ? cur.slice(0, -1) : '0';
+  updateDisplay();
+}
+
+function clearAll() {
+  cur = '0'; expr = ''; prevVal = null; pendingOp = null; newEntry = true;
+  sciPendingPow = false;
+  updateDisplay();
+}
+
+// ── OPERATORS ──
+function pressOp(op) {
+  const v = parseFloat(cur);
+  if (prevVal !== null && !newEntry) {
+    const r = doCompute(prevVal, pendingOp, v);
+    cur = fmtNum(r); addHist(fmtNum(prevVal) + opSym(pendingOp) + fmtNum(v), cur);
+    prevVal = r;
+  } else prevVal = v;
+  pendingOp = op;
+  expr = fmtNum(prevVal) + ' ' + opSym(op);
+  newEntry = true;
+  updateDisplay();
+}
+
+function calc() {
+  const v = currentMode === 'prog' ? parseInt(cur, currentBase) : parseFloat(cur);
+  if (prevVal !== null && pendingOp) {
+    const r = doCompute(prevVal, pendingOp, v);
+    addHist(fmtNum(prevVal) + opSym(pendingOp) + fmtNum(v), fmtNum(r));
+    cur = fmtNum(r); expr = ''; prevVal = null; pendingOp = null; newEntry = true;
+    if (isNaN(r) || !isFinite(r)) { cur = 'Error'; updateDisplay(true); }
+    else updateDisplay();
+  }
+}
+
+function doCompute(a, op, b) {
+  switch (op) {
+    case '+': return a + b;
+    case '-': return a - b;
+    case '*': return a * b;
+    case '/': return b === 0 ? NaN : a / b;
+    case '**': return Math.pow(a, b);
+    case 'AND': return (a & b) >>> 0;
+    case 'OR': return (a | b) >>> 0;
+    case 'XOR': return (a ^ b) >>> 0;
+    case 'SHL': return (a << b) >>> 0;
+    case 'SHR': return (a >> b) >>> 0;
+    default: return b;
+  }
+}
+
+function opSym(op) {
+  return { '+': '+', '-': '−', '*': '×', '/': '÷', '**': '^' }[op] || op;
+}
+
+function fmtNum(n) {
+  if (n === undefined || n === null) return '0';
+  const p = parseFloat(Number(n).toPrecision(12));
+  return isNaN(p) ? 'Error' : String(p);
+}
+
+// ── STD EXTRAS ──
+function pct() { const v = parseFloat(cur); cur = fmtNum(prevVal !== null ? prevVal * v / 100 : v / 100); updateDisplay(); }
+function neg() { cur = cur.startsWith('-') ? cur.slice(1) : (cur === '0' ? '0' : '-' + cur); updateDisplay(); }
+function mc() { memory = 0; hasMemory = false; updateDisplay(); }
+function mr() { if (hasMemory) { cur = fmtNum(memory); newEntry = true; updateDisplay(); } }
+function mplus() { memory += parseFloat(cur); hasMemory = true; updateDisplay(); }
+function mminus() { memory -= parseFloat(cur); hasMemory = true; updateDisplay(); }
+
+// ── SCIENTIFIC ──
+function sciOp(fn) {
+  const v = parseFloat(cur);
+  const ang = degMode ? v * Math.PI / 180 : v;
+  const toD = r => degMode ? r * 180 / Math.PI : r;
+  let r;
+  switch (fn) {
+    case 'sin': r = Math.sin(ang); break;
+    case 'cos': r = Math.cos(ang); break;
+    case 'tan': r = Math.tan(ang); break;
+    case 'asin': r = toD(Math.asin(v)); break;
+    case 'acos': r = toD(Math.acos(v)); break;
+    case 'atan': r = toD(Math.atan(v)); break;
+    case 'log': r = Math.log10(v); break;
+    case 'ln': r = Math.log(v); break;
+    case 'sqrt': r = Math.sqrt(v); break;
+    case 'cbrt': r = Math.cbrt(v); break;
+    case 'sq': r = v * v; break;
+    case 'cube': r = v * v * v; break;
+    case 'inv': r = 1 / v; break;
+    case 'exp': r = Math.exp(v); break;
+    case 'abs': r = Math.abs(v); break;
+    case 'fact': r = factorial(Math.round(v)); break;
+    default: r = v;
+  }
+  addHist(fn + '(' + cur + ')', fmtNum(r));
+  cur = fmtNum(r); newEntry = true;
+  if (isNaN(r) || !isFinite(r)) { cur = 'Error'; updateDisplay(true); }
+  else updateDisplay();
+}
+
+function sciPow() { prevVal = parseFloat(cur); pendingOp = '**'; expr = cur + ' ^ '; newEntry = true; updateDisplay(); }
+function insertConst(c) { cur = fmtNum(c); newEntry = false; updateDisplay(); }
+function toggleDeg() { degMode = !degMode; document.getElementById('degToggle').textContent = degMode ? 'DEG' : 'RAD'; updateDisplay(); }
+
+function factorial(n) {
+  if (n < 0 || n > 170) return NaN;
+  if (n <= 1) return 1;
+  let r = 1; for (let i = 2; i <= n; i++) r *= i; return r;
+}
+
+// ── PROGRAMMER ──
+function setBase(b) {
+  const prev = parseInt(cur, currentBase) || 0;
+  currentBase = b;
+  cur = prev.toString(b === 16 ? 16 : b === 8 ? 8 : b === 2 ? 2 : 10).toUpperCase();
+  [16, 10, 8, 2].forEach(x => {
+    document.getElementById('bc' + x).className = 'base-card' + (x === b ? ' active-base' : '');
+  });
+  const hexOnly = b < 16;
+  const decOnly = b <= 8;
+  const binOnly = b <= 2;
+  ['hA','hB','hC','hD','hE','hF'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.className = 'btn btn-hex' + (hexOnly ? ' disabled' : '');
+  });
+  ['p7','p8','p9'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.className = 'btn btn-num' + (decOnly ? ' disabled' : '');
+  });
+  newEntry = true;
+  updateDisplay();
+}
+
+function pressHex(h) {
+  if (newEntry) { cur = h; newEntry = false; }
+  else cur += h;
+  updateDisplay();
+}
+
+function bitOp(op) {
+  if (op === 'NOT') {
+    const v = parseInt(cur, currentBase);
+    const r = (~v) >>> 0;
+    const rs = r.toString(currentBase).toUpperCase();
+    addHist('NOT(' + cur + ')', rs);
+    cur = rs; newEntry = true; updateDisplay(); return;
+  }
+  prevVal = parseInt(cur, currentBase);
+  pendingOp = op;
+  expr = cur + ' ' + op + ' ';
+  newEntry = true; updateDisplay();
+}
+
+// ── MODE SWITCH ──
+function switchMode(mode, btn) {
+  currentMode = mode;
+  document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.getElementById('panel-' + mode).classList.add('active');
+  clearAll();
+  if (mode === 'prog') { currentBase = 16; setBase(16); }
+  updateDisplay();
+}
+
+// ── KEYBOARD ──
+document.addEventListener('keydown', e => {
+  if ('0123456789'.includes(e.key)) pressNum(parseInt(e.key));
+  else if (e.key === '.') pressDot();
+  else if (e.key === 'Backspace') pressBack();
+  else if (e.key === 'Escape') clearAll();
+  else if (e.key === 'Enter' || e.key === '=') calc();
+  else if (['+','-','*','/'].includes(e.key)) pressOp(e.key);
+  else if (e.key === '%') pct();
+});
+
+// ── INIT ──
+updateDisplay();
+renderHistory();
+</script>
+</body>
+</html>
